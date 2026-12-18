@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Offline collection and sales ledger for knives, electronics, and other gear.">
+  <meta name="theme-color" content="#f3efe6">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Collection">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Collection</title>
+  <link rel="icon" href="./icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <script>
+    (function () {
+      var pref = 'system';
+      try { pref = localStorage.getItem('collection-theme') || 'system'; } catch (e) {}
+      if (pref !== 'light' && pref !== 'dark') pref = 'system';
+      var dark = pref === 'dark' || (pref !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      var root = document.documentElement;
+      root.setAttribute('data-theme-pref', pref);
+      root.setAttribute('data-theme', dark ? 'dark' : 'light');
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', dark ? '#141311' : '#f3efe6');
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#list">Skip to items</a>
+  <div class="app">
+    <header class="top">
+      <div class="brand-row">
+        <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect class="mark-bg" x="1.5" y="1.5" width="29" height="29" rx="8"></rect>
+          <rect class="mark-card" x="7" y="7" width="18" height="18" rx="3.5"></rect>
+          <rect class="mark-bar" x="9.2" y="11" width="2.2" height="10" rx="1"></rect>
+          <rect class="mark-line" x="13.2" y="12.2" width="8.2" height="1.5" rx="0.75"></rect>
+          <rect class="mark-line" x="13.2" y="15.25" width="6.4" height="1.5" rx="0.75"></rect>
+          <rect class="mark-line" x="13.2" y="18.3" width="4.6" height="1.5" rx="0.75"></rect>
+        </svg>
+        <div>
+          <h1>Collection</h1>
+          <p class="lede">Personal collection and sales ledger.</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn" id="theme-btn" aria-label="Theme: Auto. Switch theme.">Auto</button>
+        <button type="button" class="btn" id="data-btn">Import / export</button>
+        <button type="button" class="btn btn-primary" id="add-btn">Add item</button>
+      </div>
+    </header>
+
+    <p id="fatal" class="fatal" hidden></p>
+
+    <section class="summary" aria-labelledby="summary-title">
+      <div class="section-head">
+        <h2 id="summary-title">Summary</h2>
+      </div>
+      <div class="stats">
+        <article class="stat">
+          <h3>Owned</h3>
+          <p class="stat-value" id="active-count">0</p>
+          <p class="stat-sub">Invested <strong id="invested">$0.00</strong></p>
+        </article>
+        <article class="stat">
+          <h3>For sale</h3>
+          <p class="stat-value" id="listed-count">0</p>
+          <p class="stat-sub">Asking <strong id="asking">$0.00</strong></p>
+        </article>
+        <article class="stat">
+          <h3>Revenue</h3>
+          <p class="stat-value" id="revenue">$0.00</p>
+          <p class="stat-sub">Fees <strong id="fees">$0.00</strong></p>
+        </article>
+        <article class="stat stat-net" id="net-card">
+          <h3>Net</h3>
+          <p class="stat-value" id="net">$0.00</p>
+          <p class="stat-sub" id="sold-count">0 sold</p>
+        </article>
+      </div>
+      <details class="how">
+        <summary>How totals work</summary>
+        <p>Owned is Keepers and For Sale. Invested is what those pieces cost. Revenue, fees, and net count Sold items only: sale price minus purchase price minus fees and shipping. A blank price on a sold item counts as $0. Wishlist prices stay out of the totals. The category filter applies here and to the list.</p>
+      </details>
+    </section>
+
+    <div class="sticky">
+      <div class="tool-row">
+        <label class="tool">Search
+          <input id="search" type="search" placeholder="Name, brand, steel, notes" autocomplete="off" enterkeyhint="search">
+        </label>
+        <label class="tool">Category
+          <select id="category-filter">
+            <option value="all">All categories</option>
+          </select>
+        </label>
+        <label class="tool">Sort
+          <select id="sort"></select>
+        </label>
+      </div>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Status">
+        <button type="button" class="tab" id="tab-keeper" role="tab" data-status="keeper" aria-selected="true">Keepers <span class="count" data-count="keeper">0</span></button>
+        <button type="button" class="tab" id="tab-wishlist" role="tab" data-status="wishlist" aria-selected="false" tabindex="-1">Upgrades / Wishlist <span class="count" data-count="wishlist">0</span></button>
+        <button type="button" class="tab" id="tab-for_sale" role="tab" data-status="for_sale" aria-selected="false" tabindex="-1">For Sale <span class="count" data-count="for_sale">0</span></button>
+        <button type="button" class="tab" id="tab-sold" role="tab" data-status="sold" aria-selected="false" tabindex="-1">Sold <span class="count" data-count="sold">0</span></button>
+      </div>
+      <p id="result-summary" class="result-summary" aria-live="polite">Loading collection</p>
+    </div>
+
+    <div id="list" class="list" role="tabpanel" aria-labelledby="tab-keeper">
+      <p class="empty">Loading collection…</p>
+    </div>
+
+    <p class="footnote"><span id="offline-note">Saved on this device</span><span class="hint">Press / to search, N to add.</span></p>
+  </div>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form" class="dialog-body" novalidate>
+      <div class="dialog-head">
+        <h2 id="editor-title">Add item</h2>
+        <button type="button" class="btn btn-quiet" id="editor-cancel">Close</button>
+      </div>
+      <div class="form-grid">
+        <label class="full">Name
+          <input id="field-name" name="name" required maxlength="120" autocomplete="off">
+        </label>
+        <div class="split">
+          <label>Brand / model
+            <input id="field-brand" name="brand" maxlength="120" autocomplete="off">
+          </label>
+          <label>Category
+            <select id="field-category" name="category"></select>
+          </label>
+        </div>
+        <label id="new-category-label" class="full" hidden>New category
+          <input id="field-new-category" name="newCategory" maxlength="40" autocomplete="off">
+        </label>
+        <label>Status
+          <select id="field-status" name="status"></select>
+        </label>
+        <label class="full">Specs / notes
+          <textarea id="field-specs" name="specs" rows="4" placeholder="Blade steel, handle, condition, box, accessories"></textarea>
+        </label>
+        <div class="split">
+          <label>Purchase date
+            <input id="field-purchase-date" name="purchaseDate" type="date">
+          </label>
+          <label>Purchase price
+            <input id="field-purchase-price" name="purchasePrice" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          </label>
+        </div>
+        <label>Target / listing price
+          <input id="field-target-price" name="targetPrice" inputmode="decimal" autocomplete="off" placeholder="0.00">
+        </label>
+        <h3 class="form-section">Sale</h3>
+        <div class="split">
+          <label>Sale platform
+            <select id="field-platform" name="salePlatform"></select>
+          </label>
+          <label>Sale date
+            <input id="field-sale-date" name="saleDate" type="date">
+          </label>
+        </div>
+        <div class="split">
+          <label>Sale price
+            <input id="field-sale-price" name="salePrice" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          </label>
+          <label>Fees &amp; shipping
+            <input id="field-fees" name="fees" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          </label>
+        </div>
+      </div>
+      <p id="net-preview" class="net-preview">Net = sale price - purchase price - fees &amp; shipping.</p>
+      <p id="editor-error" class="form-error" role="alert"></p>
+      <div class="actions-row">
+        <button type="button" class="btn btn-danger" id="delete-btn" hidden>Delete</button>
+        <div class="right">
+          <button type="submit" class="btn btn-primary" id="save-btn">Save</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="data" aria-labelledby="data-title">
+    <div class="dialog-body">
+      <div class="dialog-head">
+        <h2 id="data-title">Import / export</h2>
+        <button type="button" class="btn btn-quiet" id="data-close">Close</button>
+      </div>
+
+      <section>
+        <h3>CSV import</h3>
+        <p class="hint">Adds rows on this device. The first row must be column titles. Map whatever your sheet calls each field. Steel, handle, condition, and similar columns can be appended to specs.</p>
+        <div class="button-row">
+          <label class="btn file-btn">Choose CSV
+            <input id="csv-file" type="file" accept=".csv,text/csv,text/plain">
+          </label>
+          <span id="csv-file-name" class="hint"></span>
+        </div>
+        <div id="csv-tools" hidden>
+          <div id="csv-map" class="map-grid"></div>
+          <div class="split">
+            <label>Default status when blank
+              <select id="csv-status"></select>
+            </label>
+            <label>Default category when blank
+              <select id="csv-category"></select>
+            </label>
+          </div>
+          <label class="check"><input id="csv-append" type="checkbox" checked> Append unmapped columns to specs</label>
+          <label class="check"><input id="csv-fees" type="checkbox" checked> Add extra fee and shipping columns into fees</label>
+          <p id="csv-fee-note" class="hint"></p>
+          <div id="csv-preview"></div>
+          <div class="actions-row">
+            <div class="right">
+              <button type="button" class="btn btn-primary" id="csv-import" disabled>Import rows</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h3>CSV export</h3>
+        <p class="hint">Downloads the collection as a spreadsheet, with dollar amounts and readable statuses.</p>
+        <button type="button" class="btn" id="csv-export">Download CSV</button>
+      </section>
+
+      <section>
+        <h3>JSON backup</h3>
+        <p class="hint">A full backup of items and categories. Restore replaces the collection on this device. Dollar amounts are written as decimals.</p>
+        <div class="button-row">
+          <button type="button" class="btn" id="json-export">Download backup</button>
+          <label class="btn file-btn">Restore backup
+            <input id="json-file" type="file" accept=".json,application/json">
+          </label>
+          <span id="json-file-name" class="hint"></span>
+        </div>
+      </section>
+
+      <section>
+        <h3>Categories</h3>
+        <div id="category-manager"></div>
+        <form id="add-category-form" class="inline-form">
+          <input id="new-category" maxlength="40" placeholder="New category" autocomplete="off" aria-label="New category">
+          <button type="submit" class="btn">Add</button>
+        </form>
+      </section>
+    </div>
+  </dialog>
+
+  <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+    <form method="dialog" class="dialog-body">
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-body"></p>
+      <div class="actions-row">
+        <button type="submit" class="btn" value="cancel">Cancel</button>
+        <button type="submit" class="btn btn-danger" id="confirm-ok" value="ok">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript><p class="noscript">JavaScript is required to store the collection on this device.</p></noscript>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
